@@ -1,4 +1,5 @@
 import path from 'path';
+import { createRequire } from 'module';
 import config from '../../src/config.js';
 import mergeConfig from '../../src/merge_config.js';
 import { fileURLToPath } from 'url';
@@ -19,6 +20,29 @@ describe('single config tests', function () {
       return;
     }
     return Promise.reject(new Error('should be failed on bad config'));
+  });
+
+  test('explicit project options override package.json defaults', async function () {
+    const options = {
+      'project-name': 'Project name',
+      'project-version': '0.1.601',
+      'project-homepage': 'https://example.com/',
+      'project-description': ''
+    };
+
+    expect(await mergeConfig(options)).toMatchObject(options);
+  });
+
+  test('only the current options override package.json defaults', async function () {
+    const pkg = createRequire(import.meta.url)('../../package.json');
+    await mergeConfig({ 'project-name': 'First project' });
+
+    expect(await mergeConfig({ 'project-version': '1.0.0' })).toMatchObject({
+      'project-name': pkg.name,
+      'project-version': '1.0.0',
+      'project-homepage': pkg.homepage,
+      'project-description': pkg.description
+    });
   });
 
   test('right merging package configuration', async function () {

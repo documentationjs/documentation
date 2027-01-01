@@ -22,22 +22,24 @@ function normalizeToc(config, basePath) {
 }
 
 /**
- * Use the nearest package.json file for the default
- * values of `name` and `version` config.
+ * Use the nearest package.json file for missing project metadata.
  *
- * @param {boolean} noPackage options which prevent ge info about project from package.json
+ * @param {Object} options explicit options for this invocation
  * @returns {Promise<Object>} configuration with inferred parameters
  */
-async function readPackage(noPackage) {
+async function readPackage(options) {
   const global = conf.globalConfig;
-  if (noPackage) {
+  if (global['no-package']) {
     return {};
   }
   const param = ['name', 'homepage', 'version', 'description'];
   try {
     const { packageJson } = await readPackageUp();
     return param.reduce((res, key) => {
-      res[`project-${key}`] = global[key] || packageJson[key];
+      const option = `project-${key}`;
+      if (options[option] === undefined) {
+        res[option] = global[key] || packageJson[key];
+      }
       return res;
     }, {});
   } catch (e) {
@@ -77,8 +79,9 @@ async function readConfigFile(config) {
 
 export default async function mergeConfig(config = {}) {
   conf.add(config);
-  conf.add(await readConfigFile(conf.globalConfig.config));
-  conf.add(await readPackage(conf.globalConfig['no-package']));
+  const fileConfig = await readConfigFile(conf.globalConfig.config);
+  conf.add(fileConfig);
+  conf.add(await readPackage({ ...config, ...fileConfig }));
 
   return conf.globalConfig;
 }
